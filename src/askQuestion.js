@@ -6,10 +6,37 @@ const rl = readline.createInterface({
   output: process.stdout
 })
 
-// Wrap `rl.question` in a promise
+// Keep answers that arrive before the next question is asked. This makes the
+// helper work both in a terminal and when input is piped from a file.
+const bufferedLines = []
+const pendingQuestions = []
+
+rl.on('line', (line) => {
+  const resolve = pendingQuestions.shift()
+
+  if (resolve) {
+    resolve(line)
+  } else {
+    bufferedLines.push(line)
+  }
+})
+
+rl.on('close', () => {
+  while (pendingQuestions.length > 0) {
+    pendingQuestions.shift()(undefined)
+  }
+})
+
+// Ask a question and resolve with the next line of input.
 export function askQuestion (query) {
+  process.stdout.write(query)
+
   return new Promise((resolve) => {
-    rl.question(query, resolve)
+    if (bufferedLines.length > 0) {
+      resolve(bufferedLines.shift())
+    } else {
+      pendingQuestions.push(resolve)
+    }
   })
 }
 
